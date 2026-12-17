@@ -410,9 +410,17 @@ function seed(){
 function nameOf(D,uid){const u=D.users.find(x=>x.id===uid);return u?u.name:''}
 
 /* ============ Estado ============ */
-const LS='fce-orl-prototipo-v4';
+const LS='fce-orl-prototipo-v5';
 let S;
-function load(){try{const r=localStorage.getItem(LS);if(r){S=JSON.parse(r);return}}catch(e){}S=seed()}
+function load(){try{const r=localStorage.getItem(LS);if(r){S=JSON.parse(r);rebase();return}}catch(e){}S=seed();S.day=TODAY}
+/* Mueve las fechas de ejemplo para que la demostración siempre tenga pacientes "hoy" */
+function rebase(){if(!S.day){S.day=TODAY;return}if(S.day===TODAY)return;
+  const diff=Math.round((toDate(TODAY)-toDate(S.day))/864e5);const sd=s=>s?addDays(diff,s):s;const st=s=>s?new Date(new Date(s).getTime()+diff*864e5).toISOString():s;
+  S.citas.forEach(c=>{c.fecha=sd(c.fecha);c.hist.forEach(x=>x.ts=st(x.ts))});
+  S.consents.forEach(x=>{x.gen=st(x.gen);x.vinc=st(x.vinc);if(x.rech)x.rech=st(x.rech)});
+  S.atenciones.forEach(a=>{a.creado=st(a.creado);a.enviado=st(a.enviado);a.aprobadoTs=st(a.aprobadoTs);if(a.entrega)a.entrega.ts=st(a.entrega.ts);a.devoluciones.forEach(x=>x.ts=st(x.ts));a.correcciones.forEach(x=>x.ts=st(x.ts))});
+  S.audit.forEach(x=>x.ts=st(x.ts));S.backups.forEach(b=>b.ts=st(b.ts));S.users.forEach(u=>{if(u.end)u.end=sd(u.end)});
+  S.patients.forEach(p=>{p.creado=st(p.creado);p.historicos.forEach(x=>x.ts=st(x.ts))});S.day=TODAY;save()}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 load();
 const U={user:null,red:'lab',view:'agenda',p:{},draft:null,toast:null,loginMsg:'',loginUid:'',twofa:null};
@@ -532,6 +540,19 @@ function viewAgenda(){
     ${U.p.nueva&&gest?formNuevaCita(f):''}
     ${body}`;
 }
+function panelIniciar(c,cons){
+  const recep=['recepcionado','en_atencion'].includes(c.estado),consOk=!!(cons&&cons.estado==='vinculado');
+  const chk=(ok,txt)=>`<li style="display:flex;gap:8px;align-items:center;"><span class="pill ${ok?'t-ok':'t-bad'}">${ok?'Listo':'Falta'}</span>${txt}</li>`;
+  const list=`<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;">${chk(recep,'Paciente recepcionado por la encargada')}${chk(consOk,'Consentimiento firmado y vinculado'+(consOk?' ('+h(cons.folio)+')':''))}</ul>`;
+  if(!recep||!consOk)return `<div class="inline" style="flex-direction:column;align-items:stretch;"><b>Todavía no puedes iniciar esta atención</b>${list}<span class="muted">Pide a la encargada que recepcione al paciente y vincule el consentimiento firmado. Cuando esté listo, vuelve a presionar "Iniciar atención".</span><div class="row"><button class="btn sm" data-a="closeinline">Entendido</button></div></div>`;
+  const def=new Set([c.tipo].concat(c.tipo==='audio'?['oto']:[]));
+  return `<form class="inline" data-f="iniciar" data-id="${c.id}" style="flex-direction:column;align-items:stretch;"><b>Iniciar atención</b>${list}
+    <span class="lbl">Exámenes que vas a realizar</span>
+    <div class="checks">${EXKEYS.map(k=>`<label><input type="checkbox" name="ex" value="${k}" ${def.has(k)?'checked':''}> ${EXDEF[k].name}${EXDEF[k].orden?' <small>(requiere orden médica)</small>':''}</label>`).join('')}</div>
+    <small>Agendado: ${EXDEF[c.tipo].name}. Puedes agregar o quitar exámenes también durante la atención.</small>
+    ${U.p.err?`<p class="alert bad">${h(U.p.err)}</p>`:''}
+    <div class="row"><button class="btn primary sm" type="submit">Comenzar atención</button><button class="btn sm" type="button" data-a="closeinline">Cancelar</button></div></form>`;
+}
 function citaRow(c){
   const p=pat(c.pid),est=nameOf(S,c.est),gest=can('agenda_gestionar'),a=atenDeCita(c.id);
   const cons=consOf(c.id);
@@ -546,13 +567,14 @@ function citaRow(c){
     if(c.estado==='en_atencion')acts.push(`<button class="btn sm" data-a="estado" data-id="${c.id}" data-e="abandona">Abandona</button>`);
   }
   if(isEst()&&c.est===U.user.id&&can('atencion_registrar')){
-    if((c.estado==='recepcionado'||c.estado==='en_atencion')&&!a){acts.push(cons&&cons.estado==='vinculado'?`<button class="btn sm primary" data-a="iniciar" data-id="${c.id}">Iniciar atención</button>`:`<span class="pill t-warn">Esperando consentimiento</span>`)}
+    if(['agendado','recepcionado','en_atencion'].includes(c.estado)&&!a&&c.fecha===TODAY&&U.p.ini!==c.id)acts.push(`<button class="btn sm primary" data-a="preiniciar" data-id="${c.id}">Iniciar atención</button>`);
   }
   if(a&&canSeeClinical(p))acts.push(`<button class="btn sm" data-a="openaten" data-id="${a.id}">${a.estado==='borrador'||a.estado==='devuelta'?'Continuar atención':'Ver atención'}</button>`);
   if(canSeePatient(p))acts.push(`<button class="btn sm ghost" data-a="ficha" data-id="${p.id}">Ficha</button>`);
   let inline='';
   if(U.p.reag===c.id)inline=`<form class="inline" data-f="reag" data-id="${c.id}"><div class="field"><label for="rg-f">Nueva fecha</label><input type="date" id="rg-f" name="fecha" value="${c.fecha}" min="${TODAY}" required></div><div class="field"><label for="rg-h">Hora</label><input type="time" id="rg-h" name="hora" value="${c.hora}" required></div><button class="btn primary sm" type="submit">Guardar nueva hora</button><button class="btn sm" type="button" data-a="closeinline">Cancelar</button></form>`;
   if(U.p.cancel===c.id)inline=`<div class="inline"><span>¿Cancelar la cita de ${h(p.nombre)}? Quedará en su historial como cancelada.</span><button class="btn sm danger" data-a="estado" data-id="${c.id}" data-e="cancelada">Sí, cancelar cita</button><button class="btn sm" data-a="closeinline">Volver</button></div>`;
+  if(U.p.ini===c.id)inline=panelIniciar(c,cons);
   return `<div class="cita"><div class="hora ${['cancelada','reagendado'].includes(c.estado)?'strike':''}">${c.hora}</div>
     <div class="who"><b>${h(p.nombre)}</b> ${p.migrado?'<span class="tag hist">Con registro histórico</span>':''}
       <div class="meta"><span class="mono">${fmtRun(p.run)}</span><span>${EXDEF[c.tipo].name}</span><span>Estudiante: ${h(est)}</span>${c.motivo?`<span>Nota de agenda: ${h(c.motivo)}</span>`:''}</div>
@@ -1003,7 +1025,7 @@ const A={
   nav:d=>go(d.v),
   logout:()=>{log('Cierre de sesión',{cat:'tecnico'});save();U.user=null;U.loginMsg='';U.p={};render()},
   askreset:()=>{U.p={askreset:1};render()},noreset:()=>{U.p={};render()},
-  reset:()=>{try{localStorage.removeItem(LS)}catch(e){}S=seed();deactivateExpired();U.user=null;U.p={};U.loginMsg='';toast('Datos de ejemplo restablecidos.');render()},
+  reset:()=>{try{localStorage.removeItem(LS)}catch(e){}S=seed();S.day=TODAY;deactivateExpired();U.user=null;U.p={};U.loginMsg='';toast('Datos de ejemplo restablecidos.');render()},
   cancel2fa:()=>{U.twofa=null;U.loginMsg='';render()},
   agmove:d=>{U.p={...U.p,fecha:addDays(+d.n,U.p.fecha||TODAY),reag:'',cancel:''};render()},
   agtoday:()=>{U.p={...U.p,fecha:TODAY};render()},
@@ -1014,7 +1036,7 @@ const A={
   nuevopaciente:()=>{if(!can('pacientes_crear'))return denied();go('pacientes',{nuevo:1,fromAgenda:U.view==='agenda'})},
   closenuevo:()=>{U.p={...U.p,nuevo:0,errs:null,form:null};render()},
   reag:d=>{U.p={...U.p,reag:d.id,cancel:''};render()},askcancel:d=>{U.p={...U.p,cancel:d.id,reag:''};render()},
-  closeinline:()=>{U.p={...U.p,reag:'',cancel:''};render()},
+  closeinline:()=>{U.p={...U.p,reag:'',cancel:'',ini:'',err:''};render()},
   estado:d=>{if(!can('agenda_gestionar'))return denied();const c=cita(d.id),p=pat(c.pid),prev=c.estado;c.estado=d.e;c.hist.push({e:d.e,ts:new Date().toISOString(),por:U.user.name});
     log('Estado de cita cambiado',{ficha:p.ficha,cat:'agenda',campo:'Cita '+fmtD(c.fecha)+' '+c.hora,antes:EC[prev][0],despues:EC[d.e][0]});
     if(d.e==='rechaza'){const cs=S.consents.find(x=>x.citaId===c.id);if(cs)cs.estado='rechazado';U.p.consent=''}
@@ -1033,13 +1055,9 @@ const A={
   genconsent:d=>{if(!can('consentimiento'))return denied();const c=cita(d.id),p=pat(c.pid);if(consOf(c.id))return render();const folio='CI-'+new Date().getFullYear()+'-'+pad(S.seq.folio++,6);
     S.consents.push({folio,pid:c.pid,citaId:c.id,gen:new Date().toISOString(),estado:'pendiente',archivo:'',vinc:'',por:''});c.folio=folio;
     log('Consentimiento generado',{ficha:p.ficha,detalle:'Folio '+folio});save();toast('Consentimiento '+folio+' listo para imprimir.');render()},
-  iniciar:d=>{const c=cita(d.id),p=pat(c.pid);if(!can('atencion_registrar')||c.est!==U.user.id)return denied();
-    const cs=S.consents.find(x=>x.citaId===c.id&&x.estado==='vinculado');
-    if(!cs){log('Registro bloqueado',{ficha:p.ficha,detalle:'Sin consentimiento vinculado'});save();toast('No se puede iniciar: falta el consentimiento firmado y vinculado.');return render()}
-    const ex={[c.tipo]:blankEx(c.tipo)};if(c.tipo==='audio')ex.oto=blankEx('oto');
-    const a={id:'AT-'+(S.seq.aten++),pid:c.pid,citaId:c.id,est:U.user.id,estado:'borrador',creado:new Date().toISOString(),enviado:'',anamnesis:{motivo:'',antec:Object.fromEntries(ANTEC.map(([k])=>[k,false])),otros:''},examenes:ex,devoluciones:[],aprobadoPor:'',aprobadoTs:'',correcciones:[],entrega:null,impresiones:0,version:1};
-    S.atenciones.push(a);if(c.estado==='recepcionado'){c.estado='en_atencion';c.hist.push({e:'en_atencion',ts:a.creado,por:U.user.name})}
-    log('Atención creada',{ficha:p.ficha,aten:a.id,detalle:'Borrador iniciado · consentimiento '+cs.folio});save();go('atencion',{id:a.id})},
+  preiniciar:d=>{const c=cita(d.id),p=pat(c.pid);if(!can('atencion_registrar')||c.est!==U.user.id)return denied();
+    const cs=consOf(c.id);if(!['recepcionado','en_atencion'].includes(c.estado)||!cs||cs.estado!=='vinculado'){log('Registro bloqueado',{ficha:p.ficha,detalle:'Falta recepción o consentimiento vinculado'});save()}
+    U.p={...U.p,ini:c.id,reag:'',cancel:'',err:''};render()},
   openaten:d=>go('atencion',{id:d.id}),
   goto:d=>{const s=document.getElementById('sec-'+d.s);if(s)s.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},
   ficha:d=>{const p=pat(d.id);if(!p||!canSeePatient(p)){log('Acceso denegado a ficha',{cat:'tecnico',ficha:p?p.ficha:''});save();toast('No tienes acceso a esta ficha.');return}
@@ -1083,6 +1101,13 @@ const F={
     else{u.failed=0;if(red==='ext'){U.twofa={uid:u.id,code:String(Math.floor(100000+Math.random()*900000))};L('Código de verificación enviado','Ingreso desde fuera del recinto')}else startSession(u,'lab')}
     save();render()},
   twofa:fd=>{const t=U.twofa,u=S.users.find(x=>x.id===t.uid);if(fd.get('code').trim()!==t.code){U.loginMsg='El código no coincide.';log('Código de verificación incorrecto',{user:u.name,role:roleName(u.role),cat:'tecnico'});save();return render()}U.twofa=null;startSession(u,'ext')},
+  iniciar:(fd,form)=>{const c=cita(form.dataset.id),p=pat(c.pid);if(!can('atencion_registrar')||c.est!==U.user.id)return denied();
+    const cs=consOf(c.id);if(!cs||cs.estado!=='vinculado'||!['recepcionado','en_atencion'].includes(c.estado)){toast('Falta la recepción o el consentimiento vinculado.');return render()}
+    const sel=fd.getAll('ex');if(!sel.length){U.p.err='Elige al menos un examen.';return render()}
+    const ex={};sel.forEach(k=>{if(EXDEF[k])ex[k]=blankEx(k)});
+    const a={id:'AT-'+(S.seq.aten++),pid:c.pid,citaId:c.id,est:U.user.id,estado:'borrador',creado:new Date().toISOString(),enviado:'',anamnesis:{motivo:'',antec:Object.fromEntries(ANTEC.map(([k])=>[k,false])),otros:''},examenes:ex,devoluciones:[],aprobadoPor:'',aprobadoTs:'',correcciones:[],entrega:null,impresiones:0,version:1};
+    S.atenciones.push(a);if(c.estado==='recepcionado'){c.estado='en_atencion';c.hist.push({e:'en_atencion',ts:a.creado,por:U.user.name})}
+    log('Atención creada',{ficha:p.ficha,aten:a.id,detalle:'Borrador iniciado · '+sel.map(k=>EXDEF[k].name).join(', ')+' · consentimiento '+cs.folio});save();U.p={};go('atencion',{id:a.id})},
   nuevacita:(fd)=>{if(!can('agenda_gestionar'))return denied();const pid=fd.get('pid'),fecha=fd.get('fecha'),hora=fd.get('hora'),est=fd.get('est');
     if(!pid){U.p.err='Elige un paciente.';return render()}
     if(S.citas.some(c=>c.fecha===fecha&&c.hora===hora&&c.est===est&&!['cancelada','reagendado','no_asiste'].includes(c.estado))){U.p.err='El estudiante ya tiene una cita a esa hora.';return render()}
