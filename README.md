@@ -26,7 +26,7 @@ En "Opciones de prueba del prototipo", bajo el inicio de sesión, puedes simular
 - **Usuarios y perfiles:** cuentas con correo institucional, permisos por perfil configurables y desactivación automática al terminar la práctica. Un mismo usuario puede tener dos perfiles (por ejemplo, docente y administrador) y elige con cuál trabajar.
 - **Agenda:** citas con estados (agendado, recepcionado, en atención, atendido, no asiste, reagendado, abandona). Las alertas del paciente se ven en la agenda.
 - **Consentimientos:** documento con folio único, firma en papel, escaneo y vinculación a la ficha.
-- **Ficha clínica:** alertas del paciente arriba y cinco secciones: identificación, antecedentes mórbidos, historia de atenciones (una línea por atención, se expande con la flecha), documentos adjuntos (exámenes, consentimientos, órdenes médicas y registros migrados) e historial de citas.
+- **Ficha clínica:** al abrirla se ven primero las alertas del paciente y luego los módulos, que se abren de a uno (también hay una vista de ficha completa). Son cinco módulos: identificación, antecedentes mórbidos, historia de atenciones (una línea por atención, se expande con la flecha), documentos adjuntos (exámenes, consentimientos, órdenes médicas y registros migrados) e historial de citas.
 - **Atención:** anamnesis, exámenes, orden médica adjunta y audiograma dibujado en vivo.
 - **Validación docente:** aprobar o devolver con observaciones, con el historial de cambios del estudiante.
 - **Auditoría:** registro de cada acción (quién, cuándo, valor anterior y nuevo), con páginas de 10, 20 o 50 registros.
@@ -36,7 +36,7 @@ En "Opciones de prueba del prototipo", bajo el inicio de sesión, puedes simular
 ## Cambios tras la reunión con la jefatura (22 de diciembre de 2026)
 
 1. Alertas del paciente (alergias, condiciones) visibles al abrir la ficha, en la atención y en la agenda.
-2. Nuevo orden de la ficha en cinco secciones.
+2. Ficha separada en cinco módulos que se abren de a uno, con las alertas siempre arriba.
 3. Historia de atenciones compactada, con expandir y contraer.
 4. "Registros históricos migrados" pasa a "Documentos adjuntos", con tipo de documento.
 5. Historial de citas al final, con el recorrido de cada cita.

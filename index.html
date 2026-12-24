@@ -231,6 +231,17 @@ dl.kv dt{color:var(--muted);font-size:13px} dl.kv dd{margin:0;font-weight:500}
 .doc-meta span:nth-child(odd){color:var(--muted)}
 .doc-conf{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
 .doc-idx{display:flex;flex-wrap:wrap;gap:6px}
+.modnav{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.modnav button{all:unset;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--surface)}
+.modnav button:hover{border-color:var(--accent)}
+.modnav button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.modnav button:focus-visible,.modcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.modcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.modcard{all:unset;cursor:pointer;display:grid;grid-template-columns:36px 1fr 16px;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.modcard:hover{border-color:var(--accent);background:var(--surface-2)}
+.modcard .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.modcard b{display:block;font-size:15px}.modcard small{color:var(--muted)}
+.modcard .go{color:var(--muted);font-size:20px}
 .dsec{display:flex;flex-direction:column;gap:12px;scroll-margin-top:16px}
 .dsec-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:6px}
 .dsec-h h2{font-size:18px}
@@ -759,15 +770,31 @@ function viewFicha(){
   } else secs.push(['clin','Información clínica',lockBox()]);
   secs.push(['docs','Documentos adjuntos',tabDocs(p,clin)]);
   secs.push(['citas','Historial de citas',tabCitas(p,clin)]);
-  return `<div class="head"><div><h1>Ficha clínica</h1><p>${h(p.nombre)} · documento completo${clin?'':' · tu perfil ve solo la parte administrativa'}</p></div>
-    <div class="doc-idx">${secs.map(([id,t],i)=>`<button class="btn sm" data-a="goto" data-s="${id}">${i+1}. ${t.replace(/ \(\d+\)$/,'')}</button>`).join('')}</div></div>
+  const citasP=S.citas.filter(c=>c.pid===p.id),prox=citasP.filter(c=>c.fecha>=TODAY&&['agendado','recepcionado'].includes(c.estado)).sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora))[0];
+  const nDocs=docsDe(p,clin).length;
+  const resumen={ident:`RUN ${fmtRun(p.run)} · ${edad(p.nac)} años · ${h(p.prevision)}`,
+    antec:ant.size?`${ant.size} antecedente${ant.size>1?'s':''} registrado${ant.size>1?'s':''}`:'Sin antecedentes registrados',
+    aten:as.length?`${as.length} atenci${as.length>1?'ones':'ón'} · la última el ${fmtD(as[0].creado)}`:'Sin atenciones',
+    clin:'Solo la ven el estudiante a cargo y el docente',
+    docs:`${nDocs} documento${nDocs===1?'':'s'}`,
+    citas:`${citasP.length} cita${citasP.length===1?'':'s'}${prox?' · próxima: '+fmtD(prox.fecha)+' '+prox.hora:''}`};
+  const mod=U.p.mod||'';
+  const nav=`<nav class="modnav" aria-label="Módulos de la ficha">${secs.map(([id,t],i)=>`<button class="${mod===id?'on':''}" data-a="fmod" data-m="${id}" aria-current="${mod===id?'page':'false'}"><span class="mono">${i+1}.</span> ${t.replace(/ \(\d+\)$/,'')}</button>`).join('')}<button class="${mod==='todo'?'on':''}" data-a="fmod" data-m="todo">Ficha completa</button></nav>`;
+  const cards=`<div class="modcards">${secs.map(([id,t],i)=>`<button class="modcard" data-a="fmod" data-m="${id}"><span class="n mono">${i+1}</span><span><b>${t.replace(/ \(\d+\)$/,'')}</b><small>${resumen[id]||''}</small></span><span class="go" aria-hidden="true">›</span></button>`).join('')}</div>
+    <small class="muted">Elige un módulo para abrirlo. "Ficha completa" muestra todos los módulos juntos, por ejemplo para revisarla o imprimirla.</small>`;
+  const sec=([id,t,body],i)=>`<section class="dsec" id="sec-${id}"><div class="dsec-h"><h2><span class="mono">${i+1}.</span>${t}</h2>${id==='aten'&&as.length?'<div class="row"><button class="btn sm" data-a="expall" data-v="1">Expandir todo</button><button class="btn sm" data-a="expall" data-v="0">Contraer todo</button></div>':''}</div>${body}</section>`;
+  const idx=secs.findIndex(x=>x[0]===mod);
+  const cuerpo=mod==='todo'?secs.map(sec).join(''):idx>=0?sec(secs[idx],idx)+`<div class="row" style="justify-content:space-between">${idx>0?`<button class="btn sm" data-a="fmod" data-m="${secs[idx-1][0]}">‹ ${idx}. ${secs[idx-1][1].replace(/ \(\d+\)$/,'')}</button>`:'<span></span>'}${idx<secs.length-1?`<button class="btn sm" data-a="fmod" data-m="${secs[idx+1][0]}">${idx+2}. ${secs[idx+1][1].replace(/ \(\d+\)$/,'')} ›</button>`:''}</div>`:cards;
+  return `<div class="head"><div><h1>Ficha clínica</h1><p>${h(p.nombre)} · <span class="mono">${p.ficha}</span>${clin?'':' · tu perfil ve solo la parte administrativa'}</p></div>
+    ${mod?'<button class="btn sm" data-a="fmod" data-m="">Ver todos los módulos</button>':''}</div>
   <article class="doc">
     <div class="doc-top"><div style="display:flex;gap:12px;align-items:center"><div class="logo">${EAR}</div><div><div class="ttl">Ficha clínica</div><small>Laboratorio de Otorrinolaringología · Prestador docente-asistencial</small></div></div>
       <div class="doc-meta"><span>N° de ficha</span><b class="mono">${p.ficha}</b><span>Paciente</span><b>${h(p.nombre)}</b><span>RUN</span><b class="mono">${fmtRun(p.run)}</b><span>Apertura</span><b>${fmtD(p.creado)}</b><span>Emitida</span><b>${fmtDT(new Date().toISOString())}</b></div></div>
     ${alertBanner(p,true)}
-    <p class="doc-conf">Documento confidencial. Contiene datos sensibles protegidos por la Ley 20.584 y la Ley 19.628. Cada apertura queda registrada en la auditoría con usuario, fecha y hora.${p.migrado?' Incluye registros traspasados desde soportes anteriores.':''}</p>
-    ${secs.map(([id,t,body],i)=>`<section class="dsec" id="sec-${id}"><div class="dsec-h"><h2><span class="mono">${i+1}.</span>${t}</h2>${id==='aten'&&as.length?'<div class="row"><button class="btn sm" data-a="expall" data-v="1">Expandir todo</button><button class="btn sm" data-a="expall" data-v="0">Contraer todo</button></div>':''}</div>${body}</section>`).join('')}
-    <div class="doc-foot">Ficha emitida por ${h(U.user.name)} (${h(roleName(U.user.role))}) el ${fmtDT(new Date().toISOString())}. Conservación mínima: 15 años desde la última atención.</div>
+    ${mod?nav:''}
+    ${cuerpo}
+    ${mod==='todo'?`<p class="doc-conf">Documento confidencial. Contiene datos sensibles protegidos por la Ley 20.584 y la Ley 19.628. Cada apertura queda registrada en la auditoría con usuario, fecha y hora.${p.migrado?' Incluye registros traspasados desde soportes anteriores.':''}</p>`:''}
+    <div class="doc-foot">Ficha consultada por ${h(U.user.name)} (${h(roleName(U.user.role))}) el ${fmtDT(new Date().toISOString())} · Cada apertura queda en la auditoría · Conservación mínima: 15 años desde la última atención.</div>
   </article>`;
 }
 function histAtenciones(as){
@@ -1197,6 +1224,7 @@ const A={
   ficha:d=>{const p=pat(d.id);if(!p||!canSeePatient(p)){log('Acceso denegado a ficha',{cat:'tecnico',ficha:p?p.ficha:''});save();toast('No tienes acceso a esta ficha.');return}
     log('Apertura de ficha',{ficha:p.ficha,detalle:canSeeClinical(p)?'Datos clínicos y administrativos':'Solo datos administrativos'});save();go('ficha',{pid:p.id})},
   tab:d=>{U.p={...U.p,tab:d.t,edit:0,hform:0};render()},
+  fmod:d=>{U.p={pid:U.p.pid,mod:d.m};render();window.scrollTo(0,0)},
   editadmin:()=>{U.p={...U.p,edit:1};render()},canceledit:()=>{U.p={...U.p,edit:0};render()},
   hform:d=>{U.p={...U.p,hform:d.v==='1'};render()},
   exsel:(d,el)=>{const k=d.k;if(el.checked)U.draft.examenes[k]=blankEx(k);else delete U.draft.examenes[k];render()},
@@ -1278,7 +1306,7 @@ const F={
     if(Object.keys(e).length){U.p={...U.p,errs:e,form:v};return render()}
     const p={id:'p'+Date.now(),ficha:'FC-'+pad(S.seq.ficha++,6),run:cleanRun(v.run),nombre:v.nombre.trim(),nac:v.nac,sexo:v.sexo,prevision:v.prevision,comuna:v.comuna,telefono:v.telefono,correo:v.correo,creado:new Date().toISOString(),historicos:[]};
     S.patients.push(p);log('Paciente registrado',{ficha:p.ficha,cat:'agenda',detalle:p.nombre});save();toast('Paciente registrado con ficha '+p.ficha+'.');
-    if(U.p.fromAgenda)go('agenda',{nueva:1,pid:p.id});else go('ficha',{pid:p.id,tab:'admin'})},
+    if(U.p.fromAgenda)go('agenda',{nueva:1,pid:p.id});else go('ficha',{pid:p.id,mod:'ident'})},
   editadmin:fd=>{const p=pat(U.p.pid);let n=0;['telefono','correo','comuna','prevision'].forEach(k=>{const v=fd.get(k);if(v!==p[k]){log('Dato administrativo modificado',{ficha:p.ficha,cat:'agenda',campo:{telefono:'Teléfono',correo:'Correo',comuna:'Comuna',prevision:'Previsión'}[k],antes:p[k],despues:v});p[k]=v;n++}});
     save();toast(n?'Datos actualizados.':'Sin cambios.');U.p={...U.p,edit:0};render()},
   historico:fd=>{if(!can('historico_cargar'))return denied();const p=pat(U.p.pid),f=fd.get('file');const x={id:'h'+Date.now(),fecha:fd.get('fecha'),tipo:fd.get('tipo'),fuente:fd.get('fuente'),examen:fd.get('examen'),resumen:fd.get('resumen'),archivo:f&&f.name?f.name:'escaneo_'+Date.now().toString().slice(-5)+'.pdf',por:U.user.name,ts:new Date().toISOString()};
