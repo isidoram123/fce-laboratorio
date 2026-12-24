@@ -12,7 +12,7 @@ Ingresa con una de estas cuentas de prueba. La contraseña de todas es `1234`.
 
 | Correo | Perfil |
 |---|---|
-| r.vidal@institucion.cl | Director / Docente tutor |
+| r.vidal@institucion.cl | Director / Docente tutor y Administrador TI (dos perfiles: elige con cuál entrar) |
 | p.fernandez@institucion.cl | Encargada de laboratorio |
 | camila.rojas@alumnos.institucion.cl | Estudiante |
 | tomas.fuentes@alumnos.institucion.cl | Estudiante |
@@ -23,15 +23,27 @@ En "Opciones de prueba del prototipo", bajo el inicio de sesión, puedes simular
 
 ## Módulos
 
-- **Usuarios y perfiles:** cuentas con correo institucional, permisos por perfil configurables y desactivación automática al terminar la práctica.
-- **Agenda:** citas con estados (agendado, recepcionado, en atención, atendido, no asiste, reagendado, abandona).
+- **Usuarios y perfiles:** cuentas con correo institucional, permisos por perfil configurables y desactivación automática al terminar la práctica. Un mismo usuario puede tener dos perfiles (por ejemplo, docente y administrador) y elige con cuál trabajar.
+- **Agenda:** citas con estados (agendado, recepcionado, en atención, atendido, no asiste, reagendado, abandona). Las alertas del paciente se ven en la agenda.
 - **Consentimientos:** documento con folio único, firma en papel, escaneo y vinculación a la ficha.
-- **Ficha clínica:** documento completo con identificación, consentimientos, antecedentes, registro cronológico de atenciones, registros históricos y citas.
-- **Atención:** anamnesis y exámenes, con el audiograma dibujado en vivo.
+- **Ficha clínica:** alertas del paciente arriba y cinco secciones: identificación, antecedentes mórbidos, historia de atenciones (una línea por atención, se expande con la flecha), documentos adjuntos (exámenes, consentimientos, órdenes médicas y registros migrados) e historial de citas.
+- **Atención:** anamnesis, exámenes, orden médica adjunta y audiograma dibujado en vivo.
 - **Validación docente:** aprobar o devolver con observaciones, con el historial de cambios del estudiante.
-- **Auditoría:** registro de cada acción (quién, cuándo, valor anterior y nuevo).
-- **Reportes:** indicadores de atención, inasistencias y tiempos de validación.
-- **Respaldos:** respaldos y pruebas de restauración simulados.
+- **Auditoría:** registro de cada acción (quién, cuándo, valor anterior y nuevo), con páginas de 10, 20 o 50 registros.
+- **Reportes:** indicadores por día, mes, año o rango de fechas, con atajos rápidos.
+- **Respaldos y conservación:** respaldos completos y de cambios, pruebas de restauración y control del plazo de conservación de 15 años (las fichas nunca se borran automáticamente).
+
+## Cambios tras la reunión con la jefatura (22 de diciembre de 2026)
+
+1. Alertas del paciente (alergias, condiciones) visibles al abrir la ficha, en la atención y en la agenda.
+2. Nuevo orden de la ficha en cinco secciones.
+3. Historia de atenciones compactada, con expandir y contraer.
+4. "Registros históricos migrados" pasa a "Documentos adjuntos", con tipo de documento.
+5. Historial de citas al final, con el recorrido de cada cita.
+6. Reportes con selección de día, mes, año o rango de fechas.
+7. Auditoría con páginas.
+8. Usuario con dos perfiles.
+9. Respaldos completos y control de conservación de 15 años.
 
 ## Qué está simulado
 
