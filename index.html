@@ -242,6 +242,9 @@ dl.kv dt{color:var(--muted);font-size:13px} dl.kv dd{margin:0;font-weight:500}
 .modcard .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-weight:700}
 .modcard b{display:block;font-size:15px}.modcard small{color:var(--muted)}
 .modcard .go{color:var(--muted);font-size:20px}
+.fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
+.fbar .field{min-width:140px;flex:1 1 140px;max-width:220px}
+.fbar-end{display:flex;gap:8px;align-items:center;margin-left:auto}
 .linkbtn{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 tr.sel td{background:var(--accent-soft,var(--surface-2))}
@@ -359,11 +362,11 @@ function seed(){
     roles:[{id:'estudiante',name:'Estudiante'},{id:'docente',name:'Director/Docente tutor'},{id:'encargada',name:'Encargada de laboratorio'},{id:'admin',name:'Administrador TI'}],
     perms:{},patients:[],citas:[],consents:[],atenciones:[],audit:[],backups:[]};
   const def={estudiante:['agenda_ver','ficha_ver_clinica','atencion_registrar','informe_imprimir','alertas_registrar'],
-    docente:['agenda_ver','pacientes_ver_admin','ficha_ver_clinica','atencion_registrar','atencion_validar','informe_imprimir','historico_cargar','alertas_registrar','auditoria_ver','reportes_ver','acceso_externo'],
+    docente:['agenda_ver','agenda_gestionar','pacientes_crear','pacientes_ver_admin','ficha_ver_clinica','atencion_registrar','atencion_validar','informe_imprimir','historico_cargar','alertas_registrar','auditoria_ver','reportes_ver','acceso_externo'],
     encargada:['agenda_ver','agenda_gestionar','pacientes_crear','pacientes_ver_admin','consentimiento','entrega_registrar','alertas_registrar'],
     admin:['auditoria_tecnica','usuarios_gestionar','respaldos']};
   for(const r in def){D.perms[r]={};PERMS.forEach(([k])=>D.perms[r][k]=def[r].includes(k))}
-  D.users.forEach(u=>{if(!u.roles)u.roles=[u.role]});
+  D.users.forEach(u=>{if(!u.roles)u.roles=[u.role]});D.pv=2;
   const P=[['6234517','María Inés Contreras Vega','1951-03-14','F','Fonasa','Viña del Mar','+56 9 8123 4567','mi.contreras@correo.cl'],
     ['5123986','Luis Alberto Henríquez Soto','1948-11-02','M','Isapre','Valparaíso','+56 9 7712 0034',''],
     ['8456123','Rosa Elena Pizarro Díaz','1960-07-21','F','Fonasa','Quilpué','+56 9 6620 1188','rosa.pizarro@correo.cl'],
@@ -464,7 +467,7 @@ function nameOf(D,uid){const u=D.users.find(x=>x.id===uid);return u?u.name:''}
 const LS='fce-orl-prototipo-v6';
 let S;
 function load(){try{const r=localStorage.getItem(LS);if(r){S=JSON.parse(r);migrate();rebase();return}}catch(e){}S=seed();S.day=TODAY}
-function migrate(){S.users.forEach(u=>{if(!u.roles)u.roles=[u.role]});S.patients.forEach(p=>{if(!p.alertas)p.alertas=[];p.historicos.forEach(x=>{if(!x.tipo)x.tipo='Examen'})});if(!S.perms.estudiante.hasOwnProperty('alertas_registrar'))S.roles.forEach(r=>S.perms[r.id].alertas_registrar=['estudiante','docente','encargada'].includes(r.id))}
+function migrate(){S.users.forEach(u=>{if(!u.roles)u.roles=[u.role]});S.patients.forEach(p=>{if(!p.alertas)p.alertas=[];p.historicos.forEach(x=>{if(!x.tipo)x.tipo='Examen'})});if(!S.perms.estudiante.hasOwnProperty('alertas_registrar'))S.roles.forEach(r=>S.perms[r.id].alertas_registrar=['estudiante','docente','encargada'].includes(r.id));if((S.pv||0)<2){S.perms.docente.agenda_gestionar=true;S.perms.docente.pacientes_crear=true;S.pv=2}}
 /* Mueve las fechas de ejemplo para que la demostración siempre tenga pacientes "hoy" */
 function rebase(){if(!S.day){S.day=TODAY;return}if(S.day===TODAY)return;
   const diff=Math.round((toDate(TODAY)-toDate(S.day))/864e5);const sd=s=>s?addDays(diff,s):s;const st=s=>s?new Date(new Date(s).getTime()+diff*864e5).toISOString():s;
@@ -475,7 +478,7 @@ function rebase(){if(!S.day){S.day=TODAY;return}if(S.day===TODAY)return;
   S.patients.forEach(p=>{p.creado=st(p.creado);p.historicos.forEach(x=>x.ts=st(x.ts));(p.alertas||[]).forEach(x=>{x.ts=st(x.ts);if(x.off)x.off=st(x.off)})});S.day=TODAY;save()}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 load();
-const U={user:null,red:'lab',view:'agenda',p:{},draft:null,toast:null,loginMsg:'',loginUid:'',twofa:null,pickRole:false};
+const U={user:null,red:'lab',view:'agenda',p:{},draft:null,toast:null,loginMsg:'',loginUid:'',twofa:null,pickRole:false,F:{}};
 
 const roleName=r=>(S.roles.find(x=>x.id===r)||{name:r}).name;
 const can=k=>!!(U.user&&S.perms[U.user.role]&&S.perms[U.user.role][k]);
@@ -573,8 +576,20 @@ function viewLogin(){
   </div>`;
 }
 
+/* ============ Filtros ============ */
+const fv=g=>U.F[g]||(U.F[g]={});
+function fbar(g,fields,n,total){const v=fv(g),on=Object.values(v).some(Boolean);
+  return `<div class="fbar" role="group" aria-label="Filtros">${fields.map(f=>{const id=`fl-${g}-${f.k}`;
+    return `<div class="field"><label for="${id}">${f.l}</label>${f.t==='date'?`<input type="date" id="${id}" data-fg="${g}" data-fk="${f.k}" value="${h(v[f.k]||'')}">`
+      :f.t==='text'?`<input id="${id}" data-fg="${g}" data-fk="${f.k}" value="${h(v[f.k]||'')}" placeholder="${h(f.ph||'')}">`
+      :`<select id="${id}" data-fg="${g}" data-fk="${f.k}"><option value="">Todos</option>${f.o.map(([val,lab])=>`<option value="${h(val)}" ${v[f.k]===val?'selected':''}>${h(lab)}</option>`).join('')}</select>`}</div>`}).join('')}
+    <div class="fbar-end"><small>${on?`${n} de ${total}`:`${total} en total`}</small>${on?`<button class="btn sm" data-a="fclear" data-g="${g}">Limpiar filtros</button>`:''}</div></div>`}
+const estOpts=()=>S.users.filter(u=>u.role==='estudiante'||(u.roles||[]).includes('estudiante')).map(u=>[u.id,u.name]);
+const exOpts=()=>EXKEYS.map(k=>[k,EXDEF[k].name]);
+
 /* ============ Agenda ============ */
-function citasVisibles(){return S.citas.filter(c=>!isEst()||c.est===U.user.id)}
+function citasVisibles(){const v=fv('ag');return S.citas.filter(c=>(!isEst()||c.est===U.user.id)&&(!v.est||c.est===v.est)&&(!v.ex||c.tipo===v.ex)&&(!v.st||c.estado===v.st)&&(!v.q||pat(c.pid).nombre.toLowerCase().includes(v.q.toLowerCase())||pat(c.pid).run.includes(v.q.replace(/[.\-\s]/g,''))))}
+const agFields=()=>[{k:'q',l:'Paciente',t:'text',ph:'Nombre o RUN'}].concat(isEst()?[]:[{k:'est',l:'Estudiante',o:estOpts()}]).concat([{k:'ex',l:'Examen',o:exOpts()},{k:'st',l:'Estado',o:Object.keys(EC).map(k=>[k,EC[k][0]])}]);
 function viewAgenda(){
   const f=U.p.fecha||TODAY,modo=U.p.modo||'dia',gest=can('agenda_gestionar');
   let body;
@@ -598,6 +613,7 @@ function viewAgenda(){
       ${gest?'<button class="btn primary" data-a="nuevacita">Nueva cita</button>':''}
     </div></div>
     ${U.p.nueva&&gest?formNuevaCita(f):''}
+    ${(()=>{const mon=addDays(-((toDate(f).getDay()+6)%7),f),sun=addDays(6,mon),inR=c=>modo==='dia'?c.fecha===f:(c.fecha>=mon&&c.fecha<=sun);const base=S.citas.filter(c=>(!isEst()||c.est===U.user.id)&&inR(c));const vis=citasVisibles().filter(inR);return fbar('ag',agFields(),vis.length,base.length)})()}
     ${body}`;
 }
 function panelIniciar(c,cons){
@@ -801,10 +817,13 @@ function viewFicha(){
     <div class="doc-foot">Ficha consultada por ${h(U.user.name)} (${h(roleName(U.user.role))}) el ${fmtDT(new Date().toISOString())} · Cada apertura queda en la auditoría · Conservación mínima: 15 años desde la última atención.</div>
   </article>`;
 }
-function histAtenciones(as){
-  if(!as.length)return '<p class="muted">Sin atenciones registradas.</p>';
-  return `<small>Cada atención aparece en una línea. Presiona la flecha para ver el detalle y vuelve a presionar para cerrarlo.</small>
-  <div style="display:flex;flex-direction:column;gap:8px">${as.map(a=>`<details class="atl" id="atl-${a.id}" ${U.p.openAt===a.id?'open':''}><summary>
+function histAtenciones(all){
+  if(!all.length)return '<p class="muted">Sin atenciones registradas.</p>';
+  const v=fv('fa'),as=all.filter(a=>(!v.ex||a.examenes[v.ex])&&(!v.st||a.estado===v.st)&&(!v.est||a.est===v.est)&&(!v.d||a.creado.slice(0,10)>=v.d)&&(!v.h||a.creado.slice(0,10)<=v.h));
+  const ests=[...new Set(all.map(a=>a.est))].map(id=>[id,nameOf(S,id)]);
+  return `${fbar('fa',[{k:'ex',l:'Examen',o:exOpts()},{k:'st',l:'Estado',o:Object.keys(EA).map(k=>[k,EA[k][0]])},{k:'est',l:'Estudiante',o:ests},{k:'d',l:'Desde',t:'date'},{k:'h',l:'Hasta',t:'date'}],as.length,all.length)}
+  <small>Cada atención aparece en una línea. Presiona la flecha para ver el detalle y vuelve a presionar para cerrarlo.</small>
+  <div style="display:flex;flex-direction:column;gap:8px">${as.length?'':'<p class="empty">Ninguna atención coincide con los filtros.</p>'}${as.map(a=>`<details class="atl" id="atl-${a.id}" ${U.p.openAt===a.id?'open':''}><summary>
     <span class="car" aria-hidden="true">▸</span><span class="mono">${fmtD(a.creado)}</span>
     <span class="sm-txt"><b>${Object.keys(a.examenes).map(k=>EXDEF[k].name).join(' + ')}</b> · ${h(a.anamnesis.motivo)||'Sin motivo registrado'} <small class="muted">· ${h(nameOf(S,a.est))}</small></span>
     ${pill(EA,a.estado)}</summary>${atenDoc(a)}</details>`).join('')}</div>`;
@@ -843,8 +862,9 @@ function tabAdmin(p){
     ${can('pacientes_crear')?'<div class="row"><button class="btn" data-a="editadmin">Editar contacto y previsión</button></div>':''}`;
 }
 function tabCitas(p,clin){
-  const cs=S.citas.filter(c=>c.pid===p.id).sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora));
-  const tot=cs.length,cnt=k=>cs.filter(c=>c.estado===k).length;
+  const allC=S.citas.filter(c=>c.pid===p.id).sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora));
+  const v=fv('fc'),cs=allC.filter(c=>(!v.st||c.estado===v.st)&&(!v.ex||c.tipo===v.ex)&&(!v.d||c.fecha>=v.d)&&(!v.h||c.fecha<=v.h));
+  const tot=allC.length,cnt=k=>allC.filter(c=>c.estado===k).length;
   const det=c=>{const a=atenDeCita(c.id),cons=consOf(c.id),okA=a&&clin&&(!isEst()||a.est===U.user.id||['aprobada','entregada'].includes(a.estado));
     return `<tr class="citadet"><td colspan="6"><div class="grid2" style="align-items:start">
       <div><b>Recorrido de la cita</b><ul class="timeline">${c.hist.map(x=>`<li><span class="when">${fmtDT(x.ts)}</span><span>${EC[x.e]?EC[x.e][0]:h(x.e)} · ${h(x.por)}</span></li>`).join('')}</ul>
@@ -853,6 +873,7 @@ function tabCitas(p,clin){
           ${a.examenes.audio&&a.examenes.audio.interp?`<dt>Interpretación</dt><dd>${h(a.examenes.audio.interp)}</dd>`:''}</dl><div class="row"><button class="btn sm" data-a="openaten" data-id="${a.id}">Abrir atención</button></div>`
         :a&&!clin?'<span class="muted">Hubo una atención clínica. Su contenido lo ven el estudiante a cargo y el docente.</span>':'<span class="muted">No se registró atención clínica en esta cita.</span>'}</div></div></td></tr>`};
   return `<div class="row"><span class="pill t-ok">${cnt('atendido')} atendidas</span><span class="pill t-bad">${cnt('no_asiste')} inasistencias</span><span class="pill t-muted">${cnt('reagendado')} reagendadas</span><span class="pill t-bad">${cnt('abandona')+cnt('rechaza')} abandonos</span><small>${tot} citas en total</small></div>
+  ${fbar('fc',[{k:'st',l:'Estado',o:[...new Set(allC.map(c=>c.estado))].map(k=>[k,EC[k][0]])},{k:'ex',l:'Examen',o:exOpts()},{k:'d',l:'Desde',t:'date'},{k:'h',l:'Hasta',t:'date'}],cs.length,tot)}
   <small>Presiona "Ver qué pasó" en una cita para ver su recorrido${clin?' y la atención registrada':''}.</small>
   <div class="tblwrap"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Examen</th><th>Estudiante</th><th>Estado final</th><th></th></tr></thead><tbody>
   ${cs.map(c=>`<tr><td>${fmtD(c.fecha)}</td><td class="mono">${c.hora}</td><td>${EXDEF[c.tipo].name}</td><td>${h(nameOf(S,c.est))}</td><td>${pill(EC,c.estado)}</td><td><button class="btn sm ghost" data-a="citaver" data-id="${c.id}" aria-expanded="${U.p.citaOpen===c.id}">${U.p.citaOpen===c.id?'Ocultar':'Ver qué pasó'}</button></td></tr>${U.p.citaOpen===c.id?det(c):''}`).join('')||'<tr><td colspan="6" class="empty">Sin citas.</td></tr>'}
@@ -889,22 +910,22 @@ function docsDe(p,clin){
   return r.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
 }
 function tabDocs(p,clin){
-  const all=docsDe(p,clin),ft=U.p.dt||'',ds=ft?all.filter(d=>d.tipo===ft):all,f=U.p.hform&&can('historico_cargar');
+  const all=docsDe(p,clin),ft=U.p.dt||'',ds=ft?all.filter(d=>d.tipo===ft):all,puedeAdj=(clin&&can('historico_cargar'))||can('consentimiento'),soloCI=!(clin&&can('historico_cargar')),f=U.p.hform&&puedeAdj;
   const tipos=clin?DOCT:['Consentimiento informado'];
   return `<p class="muted">${clin?'Aquí quedan los documentos que se adjuntan en el sistema y los registros migrados desde cuadernos (2014–2016), planillas Excel (desde 2017) y fichas en papel. Los consentimientos informados también están en esta sección.':'Tu perfil ve solo los consentimientos informados.'}</p>
   ${clin?`<div class="seg" role="group" aria-label="Filtrar por tipo"><button class="${!ft?'on':''}" data-a="dtipo" data-t="">Todos (${all.length})</button>${tipos.map(t=>`<button class="${ft===t?'on':''}" data-a="dtipo" data-t="${t}">${t} (${all.filter(d=>d.tipo===t).length})</button>`).join('')}</div>`:''}
   <div class="tblwrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Origen</th><th>Archivo</th><th>Cargado por</th></tr></thead><tbody>
   ${ds.map(d=>`<tr><td>${fmtD(String(d.fecha).slice(0,10))}</td><td><span class="tag ${d.mig?'hist':''}">${h(d.tipo)}</span></td><td>${h(d.desc)}${d.act?` <button class="btn sm" data-a="consent" data-id="${d.act}">Vincular</button>`:''}</td><td><small>${h(d.origen)}</small></td><td class="mono">${h(d.archivo)||'—'}</td><td>${h(d.por)||'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Sin documentos de este tipo.</td></tr>'}
   </tbody></table></div>
-  ${can('historico_cargar')&&clin?(f?`<form class="panel tint" data-f="historico"><h3>Adjuntar documento</h3><div class="fgrid">
-    <div class="field"><label for="hs-t">Tipo de documento</label><select id="hs-t" name="tipo">${DOCT.map(t=>`<option>${t}</option>`).join('')}</select></div>
+  ${puedeAdj?(f?`<form class="panel tint" data-f="historico"><h3>${soloCI?'Adjuntar consentimiento informado':'Adjuntar documento'}</h3><div class="fgrid">
+    <div class="field"><label for="hs-t">Tipo de documento</label><select id="hs-t" name="tipo">${(soloCI?['Consentimiento informado']:DOCT).map(t=>`<option>${t}</option>`).join('')}</select></div>
     <div class="field"><label for="hs-f">Fecha del documento</label><input id="hs-f" type="date" name="fecha" max="${TODAY}" required></div>
     <div class="field"><label for="hs-s">Origen</label><select id="hs-s" name="fuente"><option>Ficha clínica en papel (2024)</option><option>Cuaderno manuscrito (2014–2016)</option><option>Planilla Excel (desde 2017)</option><option>Documento externo</option></select></div>
     <div class="field"><label for="hs-e">Examen relacionado</label><select id="hs-e" name="examen"><option value="">No aplica</option>${EXKEYS.map(k=>`<option>${EXDEF[k].name}</option>`).join('')}</select></div>
     <div class="field"><label for="hs-a">Archivo escaneado</label><input id="hs-a" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></div>
     <div class="field" style="grid-column:1/-1"><label for="hs-r">Descripción</label><textarea id="hs-r" name="resumen" required placeholder="Ej.: audiometría registrada en el cuaderno 2, página 47"></textarea></div></div>
     <div class="row"><button class="btn primary" type="submit">Guardar documento</button><button class="btn" type="button" data-a="hform" data-v="0">Cancelar</button></div></form>`
-    :'<div class="row"><button class="btn" data-a="hform" data-v="1">Adjuntar documento</button></div>'):''}`;
+    :`<div class="row"><button class="btn" data-a="hform" data-v="1">${soloCI?'Adjuntar consentimiento informado':'Adjuntar documento'}</button></div>`):''}`;
 }
 
 /* ============ Audiograma ============ */
@@ -1013,13 +1034,15 @@ function viewMis(){
   <div class="panel"><h3>Aprobadas y entregadas</h3>${atenTable(g(['aprobada','entregada']).slice(0,15),{dateLabel:'Aprobada',dateFn:a=>fmtD(a.aprobadoTs)})}</div>`;
 }
 function viewRevision(){
-  const pend=S.atenciones.filter(a=>a.estado==='revision').sort((a,b)=>a.enviado.localeCompare(b.enviado));
+  const v=fv('rv'),okF=a=>(!v.est||a.est===v.est)&&(!v.ex||a.examenes[v.ex])&&(!v.q||pat(a.pid).nombre.toLowerCase().includes(v.q.toLowerCase()));
+  const pend0=S.atenciones.filter(a=>a.estado==='revision'),pend=pend0.filter(okF).sort((a,b)=>a.enviado.localeCompare(b.enviado));
   const late=pend.filter(a=>(Date.now()-new Date(a.enviado))/864e5>S.config.plazoDias).length;
   return `<div class="head"><div><h1>Bandeja de revisión</h1><p>Plazo máximo de validación: ${S.config.plazoDias} días desde el envío.</p></div>
     <form data-f="plazo" class="row"><label for="pl-d" class="lbl">Plazo (días)</label><input id="pl-d" name="d" type="number" min="1" max="15" value="${S.config.plazoDias}" style="width:80px"><button class="btn sm" type="submit">Guardar</button></form></div>
   ${late?`<div class="alert bad">${late} atención${late>1?'es superan':' supera'} el plazo de validación.</div>`:''}
+  ${fbar('rv',[{k:'q',l:'Paciente',t:'text',ph:'Nombre'},{k:'est',l:'Estudiante',o:estOpts()},{k:'ex',l:'Examen',o:exOpts()}],pend.length,pend0.length)}
   <div class="panel"><h3>Pendientes (${pend.length})</h3>${atenTable(pend,{est:1,dateLabel:'Enviada',dateFn:a=>fmtDT(a.enviado),empty:'No hay atenciones por revisar.'})}</div>
-  <div class="panel"><h3>Devueltas al estudiante</h3>${atenTable(S.atenciones.filter(a=>a.estado==='devuelta'),{est:1,empty:'Ninguna.'})}</div>`;
+  <div class="panel"><h3>Devueltas al estudiante</h3>${atenTable(S.atenciones.filter(a=>a.estado==='devuelta'&&okF(a)),{est:1,empty:'Ninguna.'})}</div>`;
 }
 function viewEntregas(){
   const as=S.atenciones.filter(a=>a.estado==='aprobada').sort((a,b)=>a.aprobadoTs.localeCompare(b.aprobadoTs));
@@ -1226,11 +1249,12 @@ const A={
   openaten:d=>go('atencion',{id:d.id}),
   goto:d=>{const s=document.getElementById('sec-'+d.s);if(s)s.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},
   ficha:d=>{const p=pat(d.id);if(!p||!canSeePatient(p)){log('Acceso denegado a ficha',{cat:'tecnico',ficha:p?p.ficha:''});save();toast('No tienes acceso a esta ficha.');return}
-    log('Apertura de ficha',{ficha:p.ficha,detalle:canSeeClinical(p)?'Datos clínicos y administrativos':'Solo datos administrativos'});save();go('ficha',{pid:p.id})},
+    U.F.fa={};U.F.fc={};log('Apertura de ficha',{ficha:p.ficha,detalle:canSeeClinical(p)?'Datos clínicos y administrativos':'Solo datos administrativos'});save();go('ficha',{pid:p.id})},
   tab:d=>{U.p={...U.p,tab:d.t,edit:0,hform:0};render()},
   usarcuenta:d=>{const u=S.users.find(x=>x.id===d.id);if(!u)return;const m=document.getElementById('lg-mail'),p=document.getElementById('lg-pass');if(!m||!p)return;
     m.value=u.email;p.value=u.pass||'1234';U.loginEmail=u.email;document.querySelectorAll('[data-a="usarcuenta"]').forEach(b=>b.closest('tr').classList.toggle('sel',b.dataset.id===u.id));
     const bt=document.querySelector('#lgform button[type=submit]');if(bt){bt.focus({preventScroll:true});bt.scrollIntoView({block:'nearest',behavior:'smooth'})}},
+  fclear:d=>{U.F[d.g]={};render()},
   fmod:d=>{U.p={pid:U.p.pid,mod:d.m};render();window.scrollTo(0,0)},
   editadmin:()=>{U.p={...U.p,edit:1};render()},canceledit:()=>{U.p={...U.p,edit:0};render()},
   hform:d=>{U.p={...U.p,hform:d.v==='1'};render()},
@@ -1316,7 +1340,7 @@ const F={
     if(U.p.fromAgenda)go('agenda',{nueva:1,pid:p.id});else go('ficha',{pid:p.id,mod:'ident'})},
   editadmin:fd=>{const p=pat(U.p.pid);let n=0;['telefono','correo','comuna','prevision'].forEach(k=>{const v=fd.get(k);if(v!==p[k]){log('Dato administrativo modificado',{ficha:p.ficha,cat:'agenda',campo:{telefono:'Teléfono',correo:'Correo',comuna:'Comuna',prevision:'Previsión'}[k],antes:p[k],despues:v});p[k]=v;n++}});
     save();toast(n?'Datos actualizados.':'Sin cambios.');U.p={...U.p,edit:0};render()},
-  historico:fd=>{if(!can('historico_cargar'))return denied();const p=pat(U.p.pid),f=fd.get('file');const x={id:'h'+Date.now(),fecha:fd.get('fecha'),tipo:fd.get('tipo'),fuente:fd.get('fuente'),examen:fd.get('examen'),resumen:fd.get('resumen'),archivo:f&&f.name?f.name:'escaneo_'+Date.now().toString().slice(-5)+'.pdf',por:U.user.name,ts:new Date().toISOString()};
+  historico:fd=>{if(!(can('historico_cargar')||(fd.get('tipo')==='Consentimiento informado'&&can('consentimiento'))))return denied();const p=pat(U.p.pid),f=fd.get('file');const x={id:'h'+Date.now(),fecha:fd.get('fecha'),tipo:fd.get('tipo'),fuente:fd.get('fuente'),examen:fd.get('examen'),resumen:fd.get('resumen'),archivo:f&&f.name?f.name:'escaneo_'+Date.now().toString().slice(-5)+'.pdf',por:U.user.name,ts:new Date().toISOString()};
     p.historicos.unshift(x);p.migrado=true;log('Documento adjuntado',{ficha:p.ficha,detalle:x.tipo+' · '+x.fuente+' · '+fmtD(x.fecha)});save();toast('Documento agregado a la ficha.');U.p={...U.p,hform:0,dt:''};render()},
   alerta:fd=>{if(!can('alertas_registrar'))return denied();const p=pat(U.p.pid),t=String(fd.get('texto')).trim();if(!t)return;const x={id:'al'+Date.now(),tipo:fd.get('tipo'),texto:t,por:U.user.name,ts:new Date().toISOString(),activa:true};
     p.alertas.unshift(x);log('Alerta registrada',{ficha:p.ficha,detalle:x.tipo+': '+x.texto});save();toast('Alerta registrada. Aparecerá cada vez que se abra la ficha.');U.p={...U.p,alform:0};render()},
@@ -1351,7 +1375,10 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='busq'){U.p.q=t.value;$('#resultados').innerHTML=resultados();return}
   if(t.id==='cs-folio'){U.p.folioIn=t.value;return}
   if(t.dataset.path&&U.draft){setPath(U.draft,t.dataset.path,t.type==='checkbox'?t.checked:t.value);if(t.dataset.path.startsWith('examenes.audio.')){const g=$('#audiograma');if(g)g.outerHTML=audiograma(U.draft.examenes.audio)}}});
+let fTimer;document.addEventListener('input',e=>{const t=e.target;if(!(t.dataset&&t.dataset.fg&&t.type==='text'))return;clearTimeout(fTimer);
+  fTimer=setTimeout(()=>{const id=t.id,pos=t.selectionStart;fv(t.dataset.fg)[t.dataset.fk]=t.value;render();const n=document.getElementById(id);if(n){n.focus();n.setSelectionRange(pos,pos)}},250)});
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset&&t.dataset.fg){if(t.type==='text')return;fv(t.dataset.fg)[t.dataset.fk]=t.value;render();return}
   if(t.id==='ag-fecha'&&t.value){U.p={...U.p,fecha:t.value};render();return}
   if(t.id==='cs-fecha'&&t.value){U.p={fecha:t.value};render();return}
   if(t.id==='au-size'){U.p={...U.p,aps:+t.value,apg:1};render();return}

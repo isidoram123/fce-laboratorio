@@ -44,6 +44,10 @@ En "Opciones de prueba del prototipo", bajo el inicio de sesión, puedes simular
 7. Auditoría con páginas.
 8. Usuario con dos perfiles.
 9. Respaldos completos y control de conservación de 15 años.
+10. El director también puede agendar horas y registrar pacientes.
+11. La encargada puede adjuntar consentimientos informados en la ficha.
+12. Filtros en la agenda, la bandeja de revisión, la historia de atenciones y el historial de citas.
+13. Las cuentas de prueba completan solas el correo y la contraseña.
 
 ## Qué está simulado
 
