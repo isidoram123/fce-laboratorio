@@ -242,6 +242,9 @@ dl.kv dt{color:var(--muted);font-size:13px} dl.kv dd{margin:0;font-weight:500}
 .modcard .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-weight:700}
 .modcard b{display:block;font-size:15px}.modcard small{color:var(--muted)}
 .modcard .go{color:var(--muted);font-size:20px}
+.linkbtn{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+tr.sel td{background:var(--accent-soft,var(--surface-2))}
 .dsec{display:flex;flex-direction:column;gap:12px;scroll-margin-top:16px}
 .dsec-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:6px}
 .dsec-h h2{font-size:18px}
@@ -561,7 +564,8 @@ function viewLogin(){
         <div class="field"><label for="lg-red">Conectado desde</label><select id="lg-red" name="red" form="lgform"><option value="lab">Red del laboratorio</option><option value="ext">Fuera del recinto</option></select></div>
         <div class="field"><label for="lg-hor">Hora de ingreso</label><select id="lg-hor" name="hor" form="lgform"><option value="si">Dentro del horario (08:30–18:00)</option><option value="no">Fuera del horario</option></select></div>
       </div>
-      <div class="tblwrap"><table><thead><tr><th>Correo de prueba</th><th>Perfil</th></tr></thead><tbody>${S.users.map(u=>`<tr><td class="mono">${h(u.email)}</td><td>${(u.roles||[u.role]).map(roleName).join(' + ')}${!u.active?' · inactiva':''}${u.blocked?' · bloqueada':''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="margin:0">Presiona una cuenta y se completan solos el correo y la contraseña. Luego presiona "Ingresar".</p>
+      <div class="tblwrap"><table><thead><tr><th>Cuenta de prueba</th><th>Perfil</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td><button type="button" class="linkbtn mono" data-a="usarcuenta" data-id="${u.id}" title="Completar correo y contraseña">${h(u.email)}</button></td><td>${(u.roles||[u.role]).map(roleName).join(' + ')}${!u.active?' · inactiva':''}${u.blocked?' · bloqueada':''}</td><td><button type="button" class="btn sm" data-a="usarcuenta" data-id="${u.id}">Usar</button></td></tr>`).join('')}</tbody></table></div>
       <small>Contraseña de prueba para todas las cuentas: 1234. Es un prototipo con datos ficticios: no uses tu contraseña real. Los dominios de correo son de ejemplo.</small>
       <div class="row"><button class="btn sm" data-a="askreset">Restablecer datos de ejemplo</button></div>
       ${U.p.askreset?`<div class="alert warn row">Se borrarán los cambios hechos en esta prueba. <button class="btn sm danger" data-a="reset">Sí, restablecer</button><button class="btn sm" data-a="noreset">Cancelar</button></div>`:''}
@@ -1224,6 +1228,9 @@ const A={
   ficha:d=>{const p=pat(d.id);if(!p||!canSeePatient(p)){log('Acceso denegado a ficha',{cat:'tecnico',ficha:p?p.ficha:''});save();toast('No tienes acceso a esta ficha.');return}
     log('Apertura de ficha',{ficha:p.ficha,detalle:canSeeClinical(p)?'Datos clínicos y administrativos':'Solo datos administrativos'});save();go('ficha',{pid:p.id})},
   tab:d=>{U.p={...U.p,tab:d.t,edit:0,hform:0};render()},
+  usarcuenta:d=>{const u=S.users.find(x=>x.id===d.id);if(!u)return;const m=document.getElementById('lg-mail'),p=document.getElementById('lg-pass');if(!m||!p)return;
+    m.value=u.email;p.value=u.pass||'1234';U.loginEmail=u.email;document.querySelectorAll('[data-a="usarcuenta"]').forEach(b=>b.closest('tr').classList.toggle('sel',b.dataset.id===u.id));
+    const bt=document.querySelector('#lgform button[type=submit]');if(bt){bt.focus({preventScroll:true});bt.scrollIntoView({block:'nearest',behavior:'smooth'})}},
   fmod:d=>{U.p={pid:U.p.pid,mod:d.m};render();window.scrollTo(0,0)},
   editadmin:()=>{U.p={...U.p,edit:1};render()},canceledit:()=>{U.p={...U.p,edit:0};render()},
   hform:d=>{U.p={...U.p,hform:d.v==='1'};render()},
